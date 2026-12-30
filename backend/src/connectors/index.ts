@@ -15,9 +15,11 @@ export function createConnectors(config: AppConfig): ConnectorRegistry {
     }),
     psn: new PsnConnector({
       npssoToken: config.PSN_NPSSO,
+      onlineId: config.PSN_ONLINE_ID,
     }),
     xbox: new XboxConnector({
       openXblApiKey: config.OPENXBL_API_KEY,
+      gamertag: config.XBOX_GAMERTAG,
     }),
   };
 }

@@ -8,6 +8,7 @@ import {
   type ConnectorAchievementsResult,
   type ConnectorLibraryResult,
   type PlatformConnector,
+  type ResolveHandleResult,
 } from './types.js';
 
 export interface SteamConnectorOptions {
@@ -28,6 +29,14 @@ interface SteamOwnedGamesResponse {
   response?: {
     game_count?: number;
     games?: SteamOwnedGameRaw[];
+  };
+}
+
+interface SteamResolveVanityResponse {
+  response?: {
+    success?: number;
+    steamid?: string;
+    message?: string;
   };
 }
 
@@ -65,18 +74,58 @@ interface SteamSchemaResponse {
 
 const STEAM_API_BASE = 'https://api.steampowered.com';
 
+export function extractSteamHandle(rawInput: string): {
+  kind: 'steam_id' | 'vanity';
+  value: string;
+} {
+  const trimmed = rawInput.trim();
+
+  // Support full Steam community profile URLs:
+  // https://steamcommunity.com/profiles/76561198000000000/...
+  // https://steamcommunity.com/id/custom_name/...
+  const profileUrlMatch =
+    /^(?:https?:\/\/)?(?:www\.)?steamcommunity\.com\/profiles\/(\d{17})(?:[/?#].*)?$/i.exec(
+      trimmed,
+    );
+  if (profileUrlMatch) {
+    return { kind: 'steam_id', value: profileUrlMatch[1] };
+  }
+
+  const vanityUrlMatch =
+    /^(?:https?:\/\/)?(?:www\.)?steamcommunity\.com\/id\/([^/?#]+)(?:[/?#].*)?$/i.exec(
+      trimmed,
+    );
+  if (vanityUrlMatch) {
+    return { kind: 'vanity', value: decodeURIComponent(vanityUrlMatch[1]) };
+  }
+
+  if (/^\d{17}$/.test(trimmed)) {
+    return { kind: 'steam_id', value: trimmed };
+  }
+
+  return { kind: 'vanity', value: trimmed };
+}
+
 export class SteamConnector implements PlatformConnector {
   readonly platform = 'steam' as const;
+  readonly recentAchievementBatchLimit = 20;
+  readonly achievementFetchConcurrency = 3;
+
   private readonly apiKey: string;
   private readonly steamId: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly vanityCache = new Map<string, string>();
 
   constructor(options: SteamConnectorOptions) {
     this.apiKey = options.apiKey.trim();
     this.steamId = options.steamId.trim();
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.timeoutMs = options.timeoutMs ?? 10_000;
+  }
+
+  private get hasApiKey(): boolean {
+    return this.apiKey.length > 0;
   }
 
   private get hasCredentials(): boolean {
@@ -101,6 +150,87 @@ export class SteamConnector implements PlatformConnector {
       };
     });
     return { games, achievementsByExternalId };
+  }
+
+  async resolveHandle(handle: string): Promise<ResolveHandleResult> {
+    const trimmed = handle.trim();
+    if (!this.hasApiKey) {
+      return {
+        platform: 'steam',
+        handle: trimmed,
+        external_account_id: null,
+        privacy_status: 'mock',
+        message: 'STEAM_API_KEY 未設定，目前處於 Mock 降級模式。',
+      };
+    }
+
+    const extracted = extractSteamHandle(trimmed);
+    let resolvedSteamId: string | null = null;
+
+    if (extracted.kind === 'steam_id') {
+      resolvedSteamId = extracted.value;
+    } else {
+      const cacheKey = extracted.value.toLowerCase();
+      const cached = this.vanityCache.get(cacheKey);
+      if (cached) {
+        resolvedSteamId = cached;
+      } else {
+        const vanityUrl = new URL(
+          `${STEAM_API_BASE}/ISteamUser/ResolveVanityURL/v1/`,
+        );
+        vanityUrl.searchParams.set('key', this.apiKey);
+        vanityUrl.searchParams.set('vanityurl', extracted.value);
+
+        const vanityResp =
+          await this.fetchJson<SteamResolveVanityResponse>(vanityUrl);
+        if (vanityResp.response?.success === 1 && vanityResp.response.steamid) {
+          resolvedSteamId = vanityResp.response.steamid;
+          this.vanityCache.set(cacheKey, resolvedSteamId);
+        }
+      }
+    }
+
+    if (!resolvedSteamId) {
+      return {
+        platform: 'steam',
+        handle: trimmed,
+        external_account_id: null,
+        privacy_status: 'not_found',
+        message: `STEAM_USER_NOT_FOUND：無法解析 Steam 自訂網址或 ID「${extracted.value}」。`,
+      };
+    }
+
+    const gamesUrl = new URL(
+      `${STEAM_API_BASE}/IPlayerService/GetOwnedGames/v1/`,
+    );
+    gamesUrl.searchParams.set('key', this.apiKey);
+    gamesUrl.searchParams.set('steamid', resolvedSteamId);
+    gamesUrl.searchParams.set('include_appinfo', '0');
+    gamesUrl.searchParams.set('include_played_free_games', '1');
+    gamesUrl.searchParams.set('format', 'json');
+
+    const gamesResp = await this.fetchJson<SteamOwnedGamesResponse>(gamesUrl);
+    const gamesList = gamesResp.response?.games;
+    const gameCount = gamesResp.response?.game_count ?? gamesList?.length ?? 0;
+
+    if (!Array.isArray(gamesList) || gameCount === 0) {
+      return {
+        platform: 'steam',
+        handle: trimmed,
+        external_account_id: resolvedSteamId,
+        privacy_status: 'private',
+        message:
+          '已解析 SteamID64，但遊戲庫為空或設為私密。請至 Steam 隱私設定將「遊戲詳細資料」設為「公開」。',
+      };
+    }
+
+    return {
+      platform: 'steam',
+      handle: trimmed,
+      external_account_id: resolvedSteamId,
+      privacy_status: 'ok',
+      message: `已成功解析 Steam 帳號並讀取公開遊戲庫（共 ${gameCount} 款遊戲）。`,
+    };
   }
 
   async fetchLibrary(): Promise<ConnectorLibraryResult> {

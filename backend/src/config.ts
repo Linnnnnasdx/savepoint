@@ -8,7 +8,9 @@ const envSchema = z.object({
   STEAM_API_KEY: z.string().optional().default(''),
   STEAM_ID: z.string().optional().default(''),
   PSN_NPSSO: z.string().optional().default(''),
+  PSN_ONLINE_ID: z.string().optional().default(''),
   OPENXBL_API_KEY: z.string().optional().default(''),
+  XBOX_GAMERTAG: z.string().optional().default(''),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;
@@ -20,6 +22,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     STEAM_API_KEY: parsed.STEAM_API_KEY.trim(),
     STEAM_ID: parsed.STEAM_ID.trim(),
     PSN_NPSSO: parsed.PSN_NPSSO.trim(),
+    PSN_ONLINE_ID: parsed.PSN_ONLINE_ID.trim(),
     OPENXBL_API_KEY: parsed.OPENXBL_API_KEY.trim(),
+    XBOX_GAMERTAG: parsed.XBOX_GAMERTAG.trim(),
   };
 }

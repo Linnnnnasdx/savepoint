@@ -7,6 +7,7 @@ import { createDashboardRouter } from './routes/dashboard.js';
 import { createExportRouter } from './routes/export.js';
 import { createGamesRouter } from './routes/games.js';
 import { createHealthRouter } from './routes/health.js';
+import { createPlatformsRouter } from './routes/platforms.js';
 import { createSyncRouter } from './routes/sync.js';
 import { SyncLock } from './services/syncLock.js';
 import { SyncService } from './services/syncService.js';
@@ -38,6 +39,7 @@ export function createApp(options: CreateAppOptions): AppContext {
   app.use('/api/health', createHealthRouter(options.db));
   app.use('/api/dashboard', createDashboardRouter(repo));
   app.use('/api/games', createGamesRouter(repo, syncService));
+  app.use('/api/platforms', createPlatformsRouter(options.connectors));
   app.use('/api/sync', createSyncRouter(repo, syncService));
   app.use('/api/export', createExportRouter(repo));
 

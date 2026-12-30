@@ -58,7 +58,16 @@ describe('Connectors, SyncLock, Throttling & Lazy Fetch', () => {
 
       const customSteam: PlatformConnector = {
         platform: 'steam',
+        recentAchievementBatchLimit: RECENT_ACHIEVEMENT_BATCH_LIMIT,
+        achievementFetchConcurrency: 3,
         getMockLibrary: () => ({ games: [], achievementsByExternalId: new Map() }),
+        resolveHandle: async (handle) => ({
+          platform: 'steam',
+          handle,
+          external_account_id: '76561198000000000',
+          privacy_status: 'ok',
+          message: 'ok',
+        }),
         fetchLibrary: async () => ({
           games,
           mode: 'live',
@@ -163,7 +172,16 @@ describe('Connectors, SyncLock, Throttling & Lazy Fetch', () => {
 
       const authFailConnector: PlatformConnector = {
         platform: 'steam',
+        recentAchievementBatchLimit: RECENT_ACHIEVEMENT_BATCH_LIMIT,
+        achievementFetchConcurrency: 3,
         getMockLibrary: () => failingSteam.getMockLibrary(),
+        resolveHandle: async (handle) => ({
+          platform: 'steam',
+          handle,
+          external_account_id: null,
+          privacy_status: 'not_found',
+          message: 'not found',
+        }),
         fetchLibrary: async () => {
           throw new ConnectorError('auth_expired', 'Invalid Steam API key');
         },

@@ -17,6 +17,16 @@ export interface ConnectorAchievementsResult {
   mode: 'live' | 'mock';
 }
 
+export type PrivacyStatus = 'ok' | 'private' | 'not_found' | 'mock';
+
+export interface ResolveHandleResult {
+  platform: Platform;
+  handle: string;
+  external_account_id: string | null;
+  privacy_status: PrivacyStatus;
+  message: string;
+}
+
 export class ConnectorError extends Error {
   constructor(
     public readonly syncStatus: Extract<
@@ -24,6 +34,7 @@ export class ConnectorError extends Error {
       'auth_expired' | 'rate_limited' | 'error'
     >,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
     this.name = 'ConnectorError';
@@ -32,8 +43,11 @@ export class ConnectorError extends Error {
 
 export interface PlatformConnector {
   readonly platform: Platform;
+  readonly recentAchievementBatchLimit: number;
+  readonly achievementFetchConcurrency: number;
   fetchLibrary(): Promise<ConnectorLibraryResult>;
   fetchGameAchievements(externalGameId: string): Promise<ConnectorAchievementsResult>;
+  resolveHandle(handle: string): Promise<ResolveHandleResult>;
   getMockLibrary(): {
     games: PlatformGameInput[];
     achievementsByExternalId: Map<string, PlatformAchievementInput[]>;

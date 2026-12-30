@@ -43,7 +43,7 @@ export class SyncService {
 
         const topRecentGames = selectTopRecentGames(
           libraryResult.games,
-          RECENT_ACHIEVEMENT_BATCH_LIMIT,
+          connector.recentAchievementBatchLimit,
         );
 
         let achievementSuccessCount = 0;
@@ -51,7 +51,7 @@ export class SyncService {
 
         await mapWithConcurrency(
           topRecentGames,
-          ACHIEVEMENT_FETCH_CONCURRENCY,
+          connector.achievementFetchConcurrency,
           async (gameInput) => {
             const gameId = idMap.get(gameInput.external_id);
             if (gameId === undefined) {
