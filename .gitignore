@@ -23,6 +23,7 @@ DerivedData/
 xcuserdata/
 ios/*.xcodeproj
 ios/*.xcworkspace
+ios/Info.plist
 *.ipa
 *.dSYM.zip
 *.dSYM
