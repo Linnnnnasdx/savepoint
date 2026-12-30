@@ -1,0 +1,29 @@
+{
+  "name": "Savepoint Dev Environment",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Savepoint Backend API",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "cd backend && npm ci",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "sswg.swift-lang",
+        "dbaeumer.vscode-eslint",
+        "qwtel.sqlite-viewer",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "typescript.tsdk": "backend/node_modules/typescript/lib"
+      }
+    }
+  }
+}
